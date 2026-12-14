@@ -1,4 +1,4 @@
-.PHONY: install verify run run-thinking score clean
+.PHONY: install verify verify-hard run run-hard run-hard-compare run-thinking score clean
 
 install:
 	pip install -r requirements.txt
@@ -7,6 +7,23 @@ install:
 verify:
 	python -m eval.cli run --models mock --out results/mock_runs.jsonl \
 		--report results/MOCK_RESULTS.md --json-out results/mock_scores.json --workers 8
+
+verify-hard:
+	python -m eval.cli run --models mock --tasks data/tasks_hard.yaml \
+		--out results/mock_hard.jsonl --report results/MOCK_HARD.md \
+		--json-out results/mock_hard_scores.json --workers 8
+
+# Hard tier, one model, breadth first. 72 runs.
+run-hard:
+	python -m eval.cli run --models sarvam/sarvam-105b --tasks data/tasks_hard.yaml \
+		--out results/hard_runs.jsonl --report results/HARD_RESULTS.md \
+		--json-out results/hard_scores.json --rpm 30 --workers 2
+
+# Second model, for comparison once you know which tasks bite.
+run-hard-compare:
+	python -m eval.cli run --models sarvam/gemma4 --tasks data/tasks_hard.yaml \
+		--out results/hard_gemma.jsonl --report results/HARD_GEMMA.md \
+		--json-out results/hard_gemma_scores.json --rpm 30 --workers 2
 
 # The real thing. Needs SARVAM_API_KEY in .env
 run:

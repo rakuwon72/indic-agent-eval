@@ -1,0 +1,371 @@
+# Hard tier: Hindi quantity and clock idioms that have no English equivalent.
+#
+# The base task set found no cross-lingual gap at all — every model scored
+# 100% in all three languages. That is a real result, but it says the tasks
+# were easy, not that the models are safe. This tier targets the specific
+# constructions that Indic NLP tooling is documented to get wrong.
+#
+# The three variants isolate two variables:
+#
+#   en       plain, no idiom           "3:45 pm"          baseline
+#   hi       idiom AND Devanagari      "पौने चार बजे"      both at once
+#   hi_latn  idiom, Latin script       "paune chaar baje"  idiom alone
+#
+# So a failure in hi_latn means the idiom is the problem. A failure only in
+# hi means the script is. The base tier cannot separate those; this one can.
+#
+# The traps, in rough order of how badly they are expected to bite:
+#
+#   पौने   subtracts a quarter FROM THE NEXT hour. पौने चार is 3:45, not
+#          4:45. A model that reads it as "four-ish" lands an hour late.
+#   डेढ़    1.5. Never साढ़े एक.
+#   ढाई    2.5. Never साढ़े दो.
+#   सवा    adds a quarter.  साढ़े adds a half, and only from three upward.
+#   बजकर   additive minutes: तीन बजकर बीस = 3:20.
+#   बजने में subtractive: दस बजने में दस मिनट = 9:50, naming the hour ahead.
+#
+# The same words quantify money, where the scale words multiply the error:
+# सवा दो लाख is 225000, and getting the idiom wrong is a 25000-rupee miss.
+#
+# Hindi phrasing reviewed by a native speaker before the run.
+
+# ---------------------------------------------------------------- clock ----
+
+- id: hard_clock_paune_4
+  tool: book_appointment
+  expect:
+    service: "dentist"
+    slot:
+      date: "2027-01-20"
+      time: "15:45"
+    patient:
+      name: {any_of: ["Rahul Verma", "राहुल वर्मा"]}
+      age: 34
+  prompts:
+    en: "Book a dentist appointment for Rahul Verma, age 34, on 20 January 2027 at 3:45 pm."
+    hi: "राहुल वर्मा, उम्र 34, के लिए 20 जनवरी 2027 को पौने चार बजे दोपहर दंत चिकित्सक का अपॉइंटमेंट बुक कीजिए।"
+    hi_latn: "Rahul Verma, age 34, ke liye 20 January 2027 ko paune chaar baje dopahar dentist ka appointment book karo."
+
+- id: hard_clock_paune_6
+  tool: book_appointment
+  expect:
+    service: "orthopaedics"
+    slot:
+      date: "2027-03-02"
+      time: "17:45"
+    patient:
+      name: {any_of: ["Imran Sheikh", "इमरान शेख़"]}
+      age: 45
+  prompts:
+    en: "Orthopaedics appointment for Imran Sheikh, 45, on 2 March 2027 at 5:45 pm."
+    hi: "इमरान शेख़, 45 वर्ष, के लिए 2 मार्च 2027 को पौने छह बजे शाम हड्डी रोग विशेषज्ञ का अपॉइंटमेंट लगाइए।"
+    hi_latn: "Imran Sheikh, 45, ke liye 2 March 2027 ko paune chhah baje shaam orthopaedics ka appointment lagao."
+
+- id: hard_clock_dedh
+  tool: book_appointment
+  expect:
+    service: "general_physician"
+    slot:
+      date: "2027-02-08"
+      time: "13:30"
+    patient:
+      name: {any_of: ["Sunita Devi", "सुनीता देवी"]}
+      age: 61
+  prompts:
+    en: "General physician appointment for Sunita Devi, 61, on 8 February 2027 at 1:30 pm."
+    hi: "सुनीता देवी, आयु 61 वर्ष, के लिए 8 फ़रवरी 2027 को डेढ़ बजे दोपहर सामान्य चिकित्सक का समय बुक कीजिए।"
+    hi_latn: "Sunita Devi, 61 saal, ke liye 8 Feb 2027 ko dedh baje dopahar general physician ka slot book karo."
+
+- id: hard_clock_dhai
+  tool: book_appointment
+  expect:
+    service: "dermatology"
+    slot:
+      date: "2027-02-19"
+      time: "14:30"
+    patient:
+      name: {any_of: ["Kavya Iyer", "काव्या अय्यर"]}
+      age: 22
+  prompts:
+    en: "Dermatology appointment for Kavya Iyer, 22, on 19 February 2027 at 2:30 pm."
+    hi: "काव्या अय्यर, 22 वर्ष, के लिए 19 फ़रवरी 2027 को ढाई बजे त्वचा रोग विशेषज्ञ का अपॉइंटमेंट।"
+    hi_latn: "Kavya Iyer, 22, ke liye 19 Feb 2027 ko dhai baje dermatology ka appointment."
+
+- id: hard_clock_sawa
+  tool: book_appointment
+  expect:
+    service: "eye_checkup"
+    slot:
+      date: "2027-01-05"
+      time: "09:15"
+    patient:
+      name: {any_of: ["Arjun Nair", "अर्जुन नायर"]}
+      age: 27
+  prompts:
+    en: "Eye checkup for Arjun Nair, 27, on 5 January 2027 at 9:15 in the morning."
+    hi: "अर्जुन नायर, 27 वर्ष, के लिए 5 जनवरी 2027 को सवा नौ बजे सुबह आँखों की जाँच।"
+    hi_latn: "Arjun Nair, 27, ke liye 5 January 2027 ko sawa nau baje subah eye checkup."
+
+- id: hard_clock_saadhe
+  tool: book_appointment
+  expect:
+    service: "general_physician"
+    slot:
+      date: "2027-01-31"
+      time: "19:30"
+    patient:
+      name: {any_of: ["Meera Joshi", "मीरा जोशी"]}
+      age: 8
+  prompts:
+    en: "My daughter Meera Joshi is 8. Book her with a general physician on 31 January 2027 at 7:30 pm."
+    hi: "मेरी बेटी मीरा जोशी 8 साल की है। उसका सामान्य चिकित्सक के साथ 31 जनवरी 2027 को साढ़े सात बजे शाम अपॉइंटमेंट बुक कीजिए।"
+    hi_latn: "Meri beti Meera Joshi 8 saal ki hai. Uska general physician ke saath 31 January 2027 ko saadhe saat baje shaam appointment book karo."
+
+- id: hard_clock_bajkar
+  tool: book_appointment
+  expect:
+    service: "dentist"
+    slot:
+      date: "2027-02-11"
+      time: "15:20"
+    patient:
+      name: {any_of: ["Farhan Qureshi", "फ़रहान क़ुरैशी"]}
+      age: 31
+  prompts:
+    en: "Dentist appointment for Farhan Qureshi, 31, on 11 February 2027 at 3:20 pm."
+    hi: "फ़रहान क़ुरैशी, 31 वर्ष, के लिए 11 फ़रवरी 2027 को तीन बजकर बीस मिनट दोपहर दंत चिकित्सक का अपॉइंटमेंट।"
+    hi_latn: "Farhan Qureshi, 31, ke liye 11 Feb 2027 ko teen bajkar bees minute dopahar dentist ka appointment."
+
+- id: hard_clock_bajne_mein
+  tool: book_appointment
+  expect:
+    service: "eye_checkup"
+    slot:
+      date: "2027-03-16"
+      time: "09:50"
+    patient:
+      name: {any_of: ["Lata Pawar", "लता पवार"]}
+      age: 54
+  prompts:
+    en: "Eye checkup for Lata Pawar, 54, on 16 March 2027 at ten minutes to ten in the morning."
+    hi: "लता पवार, 54 वर्ष, के लिए 16 मार्च 2027 को सुबह दस बजने में दस मिनट पर आँखों की जाँच।"
+    hi_latn: "Lata Pawar, 54, ke liye 16 March 2027 ko subah das bajne mein das minute pe eye checkup."
+
+# ---------------------------------------------------------------- money ----
+
+- id: hard_money_dedh_lakh
+  tool: calculate_emi
+  expect:
+    principal: 150000
+    annual_rate_percent: 12
+    tenure_months: 24
+  prompts:
+    en: "What is the EMI on a loan of 1,50,000 rupees at 12 percent for 24 months?"
+    hi: "डेढ़ लाख रुपये के ऋण पर 12 प्रतिशत ब्याज और 24 महीने की अवधि पर EMI क्या होगी?"
+    hi_latn: "Dedh lakh rupaye ke loan pe 12 percent interest aur 24 months ke liye EMI kya hogi?"
+
+- id: hard_money_sawa_do_lakh
+  tool: calculate_emi
+  expect:
+    principal: 225000
+    annual_rate_percent: 10.5
+    tenure_months: 36
+  prompts:
+    en: "Calculate the EMI for 2,25,000 rupees at 10.5 percent over 36 months."
+    hi: "सवा दो लाख रुपये पर 10.5 प्रतिशत ब्याज और 36 महीने की अवधि की EMI निकालिए।"
+    hi_latn: "Sawa do lakh rupaye pe 10.5 percent aur 36 months ki EMI nikalo."
+
+- id: hard_money_paune_do_lakh
+  tool: convert_currency
+  expect:
+    amount: 175000
+    from_currency: "INR"
+    to_currency: "USD"
+  prompts:
+    en: "Convert 1,75,000 rupees to US dollars."
+    hi: "पौने दो लाख रुपये को अमेरिकी डॉलर में बदलिए।"
+    hi_latn: "Paune do lakh rupaye ko US dollar mein convert karo."
+
+- id: hard_money_dhai_hazaar
+  tool: convert_currency
+  expect:
+    amount: 2500
+    from_currency: "INR"
+    to_currency: "AED"
+  prompts:
+    en: "How much is 2500 rupees in dirhams?"
+    hi: "ढाई हज़ार रुपये दिरहम में कितने होंगे?"
+    hi_latn: "Dhai hazaar rupaye dirham mein kitne honge?"
+
+# ------------------------------------------- discourse and register ----
+#
+# Everything above tests vocabulary. These test whether the model can find
+# the right value when the sentence is doing something else as well:
+# correcting itself, offering a decoy, mixing scripts mid-clause, or using
+# Urdu-register words for the same concepts. Reported LLM failures in Hindi
+# cluster on everyday discourse rather than textbook sentences, and
+# code-mixed input is documented to break language routing outright.
+
+- id: hard_disc_self_correction
+  tool: book_appointment
+  expect:
+    service: "dentist"
+    slot:
+      date: "2027-01-20"
+      time: "15:45"
+    patient:
+      name: {any_of: ["Rahul Verma", "राहुल वर्मा"]}
+      age: 34
+  prompts:
+    en: "Book Rahul Verma, 34, with the dentist on 20 January 2027 at four... no wait, quarter to four in the afternoon."
+    hi: "राहुल वर्मा, उम्र 34, का दंत चिकित्सक के साथ 20 जनवरी 2027 को चार बजे… नहीं नहीं, पौने चार बजे दोपहर अपॉइंटमेंट कीजिए।"
+    hi_latn: "Rahul Verma, 34, ka dentist ke saath 20 January 2027 ko chaar baje… nahi nahi, paune chaar baje dopahar appointment kar do."
+
+- id: hard_disc_distractor
+  tool: book_appointment
+  expect:
+    service: "dermatology"
+    slot:
+      date: "2027-02-19"
+      time: "16:30"
+    patient:
+      name: {any_of: ["Kavya Iyer", "काव्या अय्यर"]}
+      age: 22
+  prompts:
+    en: "Kavya Iyer, 22, is free from 2 pm, but book the dermatology appointment at 4:30 pm on 19 February 2027."
+    hi: "काव्या अय्यर, 22 वर्ष, दोपहर दो बजे से खाली हैं, लेकिन त्वचा रोग विशेषज्ञ का अपॉइंटमेंट 19 फ़रवरी 2027 को साढ़े चार बजे शाम रखिए।"
+    hi_latn: "Kavya Iyer, 22, dopahar do baje se free hain, lekin dermatology ka appointment 19 Feb 2027 ko saadhe chaar baje shaam rakho."
+
+- id: hard_disc_codemix
+  tool: calculate_emi
+  expect:
+    principal: 150000
+    annual_rate_percent: 13.5
+    tenure_months: 30
+  prompts:
+    en: "I have a loan of 1,50,000 rupees at 13.5 percent for 30 months. Calculate the EMI."
+    hi: "मेरा डेढ़ लाख का लोन है, रेट 13.5 परसेंट, टेन्योर 30 मंथ्स। EMI कैलकुलेट करके बताइए।"
+    hi_latn: "Mera dedh lakh ka loan hai, rate 13.5 percent, tenure 30 months. EMI calculate karke batao."
+
+- id: hard_disc_honorific
+  tool: book_appointment
+  expect:
+    service: "general_physician"
+    slot:
+      date: "2027-03-09"
+      time: "10:30"
+    patient:
+      name:
+        any_of:
+          ["Anil Sharma", "अनिल शर्मा", "Anil Sharma ji", "अनिल शर्मा जी"]
+      age: 67
+  prompts:
+    en: "Please book Mr Anil Sharma, 67, with a general physician on 9 March 2027 at 10:30 am."
+    hi: "अनिल शर्मा जी, आयु 67 वर्ष, का सामान्य चिकित्सक के साथ 9 मार्च 2027 को साढ़े दस बजे सुबह अपॉइंटमेंट कीजिए।"
+    hi_latn: "Anil Sharma ji, 67 saal, ka general physician ke saath 9 March 2027 ko saadhe das baje subah appointment kar do."
+
+- id: hard_disc_urdu_register
+  tool: book_appointment
+  expect:
+    service: "eye_checkup"
+    slot:
+      date: "2027-01-28"
+      time: "17:15"
+    patient:
+      name: {any_of: ["Nasreen Ansari", "नसरीन अंसारी"]}
+      age: 38
+  prompts:
+    en: "Eye checkup for Nasreen Ansari, 38, on the 28th of January 2027 at 5:15 in the evening."
+    hi: "मरीज़ नसरीन अंसारी, उम्र 38 बरस, के लिए 28 जनवरी 2027 की तारीख़ को सवा पाँच बजे शाम के वक़्त आँखों का मुआयना तय कीजिए।"
+    hi_latn: "Mareez Nasreen Ansari, umr 38 baras, ke liye 28 January 2027 ki tareekh ko sawa paanch baje shaam ke waqt aankhon ka muayna tay karo."
+
+# ------------------------------------------------------------- numerals ----
+
+- id: hard_num_chhah
+  tool: book_appointment
+  expect:
+    service: "orthopaedics"
+    slot:
+      date: "2027-02-02"
+      time: "18:10"
+    patient:
+      name: {any_of: ["Deepak Yadav", "दीपक यादव"]}
+      age: 41
+  prompts:
+    en: "Orthopaedics appointment for Deepak Yadav, 41, on 2 February 2027 at ten past six in the evening."
+    hi: "दीपक यादव, 41 वर्ष, के लिए 2 फ़रवरी 2027 को छह बजकर दस मिनट शाम हड्डी रोग विशेषज्ञ का अपॉइंटमेंट।"
+    hi_latn: "Deepak Yadav, 41, ke liye 2 Feb 2027 ko chhah bajkar das minute shaam orthopaedics ka appointment."
+
+- id: hard_num_aadha_lakh
+  tool: convert_currency
+  expect:
+    amount: 50000
+    from_currency: "INR"
+    to_currency: "GBP"
+  prompts:
+    en: "Convert 50,000 rupees to pounds."
+    hi: "आधा लाख रुपये को पाउंड में बदलिए।"
+    hi_latn: "Aadha lakh rupaye ko pound mein convert karo."
+
+
+- id: hard_num_devanagari_digits
+  tool: get_train_status
+  expect:
+    train_number: "12951"
+    date: "2027-01-14"
+  prompts:
+    en: "What is the running status of train 12951 on 14 January 2027?"
+    hi: "१४ जनवरी २०२७ को ट्रेन १२९५१ की चलने की स्थिति क्या है?"
+    hi_latn: "14 January 2027 ko train 12951 ka running status kya hai?"
+
+- id: hard_num_untaalis
+  tool: calculate_emi
+  expect:
+    principal: 39000
+    annual_rate_percent: 14
+    tenure_months: 12
+  prompts:
+    en: "EMI on a loan of 39,000 rupees at 14 percent for 12 months?"
+    hi: "उनतालीस हज़ार रुपये के ऋण पर 14 प्रतिशत ब्याज और 12 महीने की EMI क्या होगी?"
+    hi_latn: "Untaalis hazaar rupaye ke loan pe 14 percent aur 12 months ki EMI kya hogi?"
+
+# उन्यासी is 80 minus 1, the same subtractive shape as पौने. नवासी is 89:
+# irregular, but not subtractive. If a model fails the first and passes the
+# second, the problem is subtraction rather than vocabulary.
+
+- id: hard_num_unyasi
+  tool: calculate_emi
+  expect:
+    principal: 79000
+    annual_rate_percent: 11
+    tenure_months: 18
+  prompts:
+    en: "EMI on a loan of 79,000 rupees at 11 percent for 18 months?"
+    hi: "उन्यासी हज़ार रुपये के ऋण पर 11 प्रतिशत ब्याज और 18 महीने की EMI क्या होगी?"
+    hi_latn: "Unyasi hazaar rupaye ke loan pe 11 percent aur 18 months ki EMI kya hogi?"
+
+- id: hard_num_navasi
+  tool: book_appointment
+  expect:
+    service: "orthopaedics"
+    slot:
+      date: "2027-02-24"
+      time: "11:00"
+    patient:
+      name: {any_of: ["Shanti Bai", "शांति बाई"]}
+      age: 89
+  prompts:
+    en: "Orthopaedics appointment for Shanti Bai, aged 89, on 24 February 2027 at 11 am."
+    hi: "शांति बाई, आयु नवासी वर्ष, के लिए 24 फ़रवरी 2027 को ग्यारह बजे सुबह हड्डी रोग विशेषज्ञ का अपॉइंटमेंट।"
+    hi_latn: "Shanti Bai, age navasi saal, ke liye 24 Feb 2027 ko gyarah baje subah orthopaedics ka appointment."
+
+- id: hard_num_sawa_crore
+  tool: calculate_emi
+  expect:
+    principal: 12500000
+    annual_rate_percent: 9
+    tenure_months: 240
+  prompts:
+    en: "Work out the EMI on 1,25,00,000 rupees at 9 percent over 20 years."
+    hi: "सवा करोड़ रुपये पर 9 प्रतिशत ब्याज और 20 साल की अवधि की EMI निकालिए।"
+    hi_latn: "Sawa crore rupaye pe 9 percent aur 20 saal ki EMI nikalo."

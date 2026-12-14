@@ -129,6 +129,32 @@ Results are deliberately not committed by default (`.gitignore` excludes
 `results/*`), because a results file with no transcript behind it is worth
 nothing. Commit `RESULTS.md` alongside the `runs.jsonl` that produced it.
 
+## Hard tier
+
+The base tier found no cross-lingual gap: every model scored 100% in all
+three languages. That says the tasks were easy, not that the models are
+safe. `data/tasks_hard.yaml` targets constructions that Indic NLP tooling is
+documented to get wrong, across six axes:
+
+| Axis | Example | Why |
+| --- | --- | --- |
+| Subtractive clock | पौने चार = 3:45 | names the **next** hour, not the one spoken |
+| Irregular halves | डेढ़ 1.5, ढाई 2.5 | never साढ़े एक / साढ़े दो |
+| Additive clock | तीन बजकर बीस = 3:20 | and दस बजने में दस = 9:50, subtractive again |
+| Money fractions | सवा दो लाख = 225000 | same words, scale words multiply the error |
+| Irregular numerals | उन्यासी 79, नवासी 89 | उन्यासी is 80−1; नवासी is the non-subtractive control |
+| Discourse | self-correction, decoys, code-mix, honorifics, Urdu register | the sentence is doing something besides stating a value |
+
+Each task appears in English (no idiom), Devanagari (idiom + script) and
+romanised Hinglish (idiom, Latin script), so a failure in Hinglish implicates
+the idiom and a failure only in Devanagari implicates the script.
+
+```bash
+make verify-hard        # free, mock model
+make run-hard           # sarvam-105b, 72 runs
+make run-hard-compare   # gemma4, same tasks
+```
+
 ## A scoring bug worth knowing about
 
 The first clean run showed Hindi argument accuracy at 80% for two of three

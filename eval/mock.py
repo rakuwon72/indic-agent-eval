@@ -155,10 +155,30 @@ class MockModel:
         args = self._arguments_for(entry, seed)
         return self._call_response(entry["tool"], args, seed)
 
+    @staticmethod
+    def _concrete(value: Any) -> Any:
+        """Resolve an ``any_of`` expectation to one real value.
+
+        An expectation may list several acceptable forms of a value. A real
+        model emits one of them; the mock has to do the same, or it sends a
+        literal ``{"any_of": [...]}`` object as a tool argument and every
+        verification run fails for a reason that has nothing to do with the
+        thing being verified.
+        """
+        if isinstance(value, dict):
+            if set(value) == {"any_of"}:
+                return MockModel._concrete(value["any_of"][0])
+            return {k: MockModel._concrete(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [MockModel._concrete(v) for v in value]
+        return value
+
     def _arguments_for(
         self, entry: dict[str, Any], seed: str, retry: bool = False
     ) -> dict[str, Any]:
-        args: dict[str, Any] = json.loads(json.dumps(entry["expect"]))
+        args: dict[str, Any] = self._concrete(
+            json.loads(json.dumps(entry["expect"]))
+        )
 
         # search_scheme also needs the free-text argument the expectation omits.
         if entry["tool"] == "search_scheme":
