@@ -100,6 +100,9 @@ def score_run(run: dict[str, Any]) -> dict[str, Any]:
         "schema_valid": False,
         "recovered": None,
         "latency_s": run.get("latency_s", 0.0),
+        "prompt_tokens": run.get("prompt_tokens", 0),
+        "completion_tokens": run.get("completion_tokens", 0),
+        "reasoning_tokens": run.get("reasoning_tokens", 0),
     }
 
     if run.get("api_error") or not calls:
@@ -157,6 +160,9 @@ def aggregate(scored: list[dict[str, Any]]) -> dict[str, Any]:
             "looped": _rate(rows, "looped"),
             "no_call": _rate(rows, "no_call"),
             "api_errors": sum(1 for r in rows if r["api_error"]),
+            "prompt_tokens": sum(r.get("prompt_tokens", 0) for r in rows),
+            "completion_tokens": sum(r.get("completion_tokens", 0) for r in rows),
+            "reasoning_tokens": sum(r.get("reasoning_tokens", 0) for r in rows),
         }
 
     by_model = {m: summarise([r for r in scored if r["model"] == m]) for m in models}

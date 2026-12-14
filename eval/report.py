@@ -110,6 +110,22 @@ def _arg_shape_table(agg: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _token_table(agg: dict[str, Any]) -> list[str]:
+    lines = [
+        "| Model | Input tokens | Output tokens | of which reasoning | Tokens per run |",
+        "| --- | ---: | ---: | ---: | ---: |",
+    ]
+    for model in agg["models"]:
+        s = agg["by_model"][model]
+        total = s["prompt_tokens"] + s["completion_tokens"]
+        per_run = total / s["n"] if s["n"] else 0
+        lines.append(
+            f"| `{model}` | {s['prompt_tokens']:,} | {s['completion_tokens']:,} | "
+            f"{s['reasoning_tokens']:,} | {per_run:,.0f} |"
+        )
+    return lines
+
+
 def render(agg: dict[str, Any], meta: dict[str, Any] | None = None) -> str:
     meta = meta or {}
     out: list[str] = ["# Results", ""]
@@ -126,6 +142,15 @@ def render(agg: dict[str, Any], meta: dict[str, Any] | None = None) -> str:
 
     out.extend(["## By language", ""])
     out.extend(_language_tables(agg))
+
+    out.extend(["## Token usage", ""])
+    out.append(
+        "Reasoning tokens are billed as output tokens, so a visible-reasoning "
+        "model can cost several times what its input size suggests."
+    )
+    out.append("")
+    out.extend(_token_table(agg))
+    out.append("")
 
     out.extend(["## By argument shape", ""])
     out.append(

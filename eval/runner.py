@@ -56,6 +56,9 @@ class RunRecord:
     hit_turn_cap: bool = False
     final_text: str = ""
     latency_s: float = 0.0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    reasoning_tokens: int = 0
     api_error: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -179,6 +182,36 @@ def call_with_retry(
     raise last
 
 
+def _accumulate_usage(record: "RunRecord", response: Any) -> None:
+    """Add this call's token usage to the run.
+
+    Cost is the thing that decides whether an eval can be re-run, so it is
+    recorded alongside the results rather than guessed at afterwards.
+    Reasoning tokens are billed as output tokens and are counted separately,
+    because on a reasoning model they dominate.
+    """
+    usage = getattr(response, "usage", None)
+    if usage is None and isinstance(response, dict):
+        usage = response.get("usage")
+    if usage is None:
+        return
+
+    def _get(obj: Any, key: str) -> int:
+        value = obj.get(key) if isinstance(obj, dict) else getattr(obj, key, None)
+        return int(value) if isinstance(value, (int, float)) else 0
+
+    record.prompt_tokens += _get(usage, "prompt_tokens")
+    record.completion_tokens += _get(usage, "completion_tokens")
+
+    details = (
+        usage.get("completion_tokens_details")
+        if isinstance(usage, dict)
+        else getattr(usage, "completion_tokens_details", None)
+    )
+    if details is not None:
+        record.reasoning_tokens += _get(details, "reasoning_tokens")
+
+
 def _extract_tool_calls(message: Any) -> list[Any]:
     calls = getattr(message, "tool_calls", None)
     if calls:
@@ -248,6 +281,7 @@ def run_one(
             response = call_with_retry(
                 completion_fn, kwargs, None if is_mock else limiter, max_retries
             )
+            _accumulate_usage(record, response)
             message = response.choices[0].message
             raw_calls = _extract_tool_calls(message)
 
