@@ -206,6 +206,25 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_compare(args: argparse.Namespace) -> int:
+    """Per-task failure report across one or more runs files."""
+    from .compare import render as render_comparison
+
+    runs: list[dict] = []
+    for path in args.runs:
+        runs.extend(load_runs(path))
+
+    tasks = load_tasks(args.tasks)
+    markdown = render_comparison(runs, tasks, title=args.title)
+
+    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+    with open(args.out, "w", encoding="utf-8") as fh:
+        fh.write(markdown)
+    print(f"wrote {args.out} from {len(runs)} runs", file=sys.stderr)
+    print(markdown)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="eval")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -285,6 +304,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     inspect.add_argument("-n", type=int, default=3, help="how many to print")
     inspect.set_defaults(func=cmd_inspect)
+
+    compare = sub.add_parser(
+        "compare", help="per-task failure report across models"
+    )
+    compare.add_argument("--runs", nargs="+", required=True)
+    compare.add_argument("--tasks", default="data/tasks_hard.yaml")
+    compare.add_argument("--out", default="results/FAILURE_REPORT.md")
+    compare.add_argument("--title", default="Failure report")
+    compare.set_defaults(func=cmd_compare)
 
     args = parser.parse_args(argv)
     return args.func(args)

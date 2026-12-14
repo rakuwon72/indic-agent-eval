@@ -1,4 +1,4 @@
-.PHONY: install verify verify-hard run run-hard run-hard-compare run-thinking score clean
+.PHONY: install verify verify-hard run run-hard run-hard-compare run-thinking score report clean
 
 install:
 	pip install -r requirements.txt
@@ -36,6 +36,13 @@ run-thinking:
 
 score:
 	python -m eval.cli score
+
+# Per-task failure report across both models. No API calls.
+report:
+	python -m eval.cli compare \
+		--runs results/hard_runs.jsonl results/hard_gemma.jsonl \
+		--tasks data/tasks_hard.yaml --out results/FAILURE_REPORT.md \
+		--title "Hard tier: per-task failure report"
 
 clean:
 	rm -f results/*.jsonl results/*.json results/RESULTS*.md results/MOCK_RESULTS.md

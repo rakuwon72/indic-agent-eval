@@ -82,6 +82,42 @@ def subset_match(expected: Any, actual: Any) -> bool:
     return _scalars_equal(expected, actual)
 
 
+def arg_diffs(expected: Any, actual: Any, path: str = "") -> list[dict[str, Any]]:
+    """Every place an argument failed to match, with its dotted path.
+
+    Reporting "args wrong" is not actionable. Reporting
+    ``slot.time: expected 09:50, got 10:10`` is.
+    """
+    out: list[dict[str, Any]] = []
+
+    if isinstance(expected, dict) and set(expected) == {"any_of"}:
+        if not any(subset_match(opt, actual) for opt in expected["any_of"]):
+            out.append(
+                {
+                    "path": path or "(root)",
+                    "expected": " | ".join(str(o) for o in expected["any_of"]),
+                    "actual": actual,
+                }
+            )
+        return out
+
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict):
+            out.append({"path": path or "(root)", "expected": expected, "actual": actual})
+            return out
+        for key, value in expected.items():
+            sub = f"{path}.{key}" if path else key
+            if key not in actual:
+                out.append({"path": sub, "expected": value, "actual": "(missing)"})
+            else:
+                out.extend(arg_diffs(value, actual[key], sub))
+        return out
+
+    if not subset_match(expected, actual):
+        out.append({"path": path or "(root)", "expected": expected, "actual": actual})
+    return out
+
+
 def schema_valid(tool_name: str, args: dict) -> bool:
     schema = _SCHEMA_BY_NAME.get(tool_name)
     if schema is None:

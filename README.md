@@ -155,6 +155,15 @@ make run-hard           # sarvam-105b, 72 runs
 make run-hard-compare   # gemma4, same tasks
 ```
 
+### Reading the results
+
+```bash
+make report     # per-task pass/fail grid plus every mismatched argument
+```
+
+`compare` works over saved transcripts, so the failure report costs nothing
+to regenerate and anyone can audit a claim against the raw runs.
+
 ## A scoring bug worth knowing about
 
 The first clean run showed Hindi argument accuracy at 80% for two of three
