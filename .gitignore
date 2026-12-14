@@ -7,8 +7,11 @@ __pycache__/
 .venv/
 venv/
 
-# Run artefacts. Commit a RESULTS.md deliberately when the numbers are real.
-results/*
-!results/.gitkeep
+# Mock outputs are synthetic and prove nothing; never commit them.
+results/mock_*
+results/MOCK_*
+
+# Real results and the transcripts behind them ARE committed, deliberately:
+# a results table with no transcript behind it cannot be audited.
 
 .DS_Store

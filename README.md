@@ -123,11 +123,35 @@ pure function over that file. You can re-score without re-running.
 
 ## Results
 
-Not published yet — run it and open `results/RESULTS.md`.
+**Full analysis: [`results/FINDINGS.md`](results/FINDINGS.md).**
 
-Results are deliberately not committed by default (`.gitignore` excludes
-`results/*`), because a results file with no transcript behind it is worth
-nothing. Commit `RESULTS.md` alongside the `runs.jsonl` that produced it.
+Base tier, 3 models, 270 runs: no cross-lingual gap at all. 100% tool
+selection, argument accuracy and schema validity in all three languages. The
+tasks were too easy.
+
+Hard tier, 2 models, 144 runs, 0 API errors:
+
+| | English | Hindi | Hinglish |
+| --- | ---: | ---: | ---: |
+| `sarvam-105b` | 100.0% | 91.7% | 91.7% |
+| `gemma4` | 100.0% | 91.7% | 75.0% |
+
+Tool selection and schema validity stayed at **100% everywhere**. Every
+failure was a wrong *value* inside a structurally correct call, and **all
+twelve were numeric offset errors** — 11 of 12 moving toward the unit spoken
+aloud rather than away from it (p = 0.0032).
+
+`दस बजने में दस मिनट` means 09:50. Both models returned **10:10**.
+`नवासी` is 89. Three of four cells returned **90**.
+`पौने छह` is 17:45. gemma4 returned **18:45**.
+
+English produced 0 failures in 48 runs against 12 in 96 for the two Hindi
+variants (p = 0.0087). The 17-point Hinglish gap between the two models is
+**not** significant at this sample size (p = 0.245) and is reported as an
+observation, not a result.
+
+Transcripts for every run are committed alongside the tables, so any claim
+can be checked against the raw data.
 
 ## Hard tier
 
