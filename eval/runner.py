@@ -64,8 +64,39 @@ class RunRecord:
 CompletionFn = Callable[..., Any]
 
 
+# Sarvam serves an OpenAI-compatible API. Older LiteLLM builds have no
+# built-in `sarvam/` provider and reject the model string outright, so we
+# route through the generic OpenAI provider with an explicit base URL. That
+# works on every LiteLLM version and removes a whole class of setup failure.
+SARVAM_V1 = "https://api.sarvam.ai/v1"
+SARVAM_V2 = "https://api.sarvam.ai/v2"
+
+# These are the open-weight models Sarvam serves; they live on the v2 route.
+_V2_MODELS = {"glm5.3", "gemma4", "deepseekv4-flash"}
+
+
+def resolve_model(model: str, api_base_override: str | None = None) -> dict[str, Any]:
+    """Turn a `sarvam/<id>` model string into kwargs LiteLLM always understands."""
+    if not model.startswith("sarvam/"):
+        return {"model": model}
+
+    model_id = model.split("/", 1)[1]
+    api_base = api_base_override or (
+        SARVAM_V2 if model_id in _V2_MODELS else SARVAM_V1
+    )
+    key = os.environ.get("SARVAM_API_KEY", "")
+    return {
+        "model": f"openai/{model_id}",
+        "api_base": api_base,
+        "api_key": key,
+        # Sarvam accepts a bearer token, but also documents its own header.
+        # Sending both costs nothing and covers either gateway.
+        "extra_headers": {"api-subscription-key": key},
+    }
+
+
 def _default_completion_fn(**kwargs: Any) -> Any:
-    # Imported lazily so that `--model mock` works with no litellm installed
+    # Imported lazily so that `--models mock` works with no litellm installed
     # and no API key present.
     from litellm import completion
 
@@ -95,8 +126,10 @@ def run_one(
     thinking: bool = False,
     completion_fn: CompletionFn | None = None,
     max_turns: int = MAX_TURNS,
+    api_base: str | None = None,
 ) -> RunRecord:
     """Run a single task in a single language against a single model."""
+    is_mock = completion_fn is not None
     completion_fn = completion_fn or _default_completion_fn
     prompt = task["prompts"][language]
 
@@ -122,12 +155,14 @@ def run_one(
             record.turns += 1
 
             kwargs: dict[str, Any] = {
-                "model": model,
                 "messages": messages,
                 "tools": TOOL_SCHEMAS,
                 "tool_choice": "auto",
                 "temperature": 0,
             }
+            kwargs.update(
+                {"model": model} if is_mock else resolve_model(model, api_base)
+            )
             if thinking:
                 # Sarvam exposes hybrid thinking through reasoning_effort.
                 kwargs["reasoning_effort"] = "medium"
@@ -198,6 +233,7 @@ def run_matrix(
     thinking: bool = False,
     completion_fn: CompletionFn | None = None,
     workers: int = 4,
+    api_base: str | None = None,
 ) -> list[RunRecord]:
     """Run every (task, language, model) combination."""
     jobs = [
@@ -210,16 +246,24 @@ def run_matrix(
 
     if workers <= 1:
         for task, lang, model in jobs:
-            records.append(run_one(task, lang, model, thinking, completion_fn))
+            records.append(
+                run_one(
+                    task, lang, model, thinking, completion_fn, api_base=api_base
+                )
+            )
         return records
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = {
-            pool.submit(run_one, task, lang, model, thinking, completion_fn): (
-                task["id"],
+            pool.submit(
+                run_one,
+                task,
                 lang,
                 model,
-            )
+                thinking,
+                completion_fn,
+                api_base=api_base,
+            ): (task["id"], lang, model)
             for task, lang, model in jobs
         }
         for future in as_completed(futures):

@@ -50,6 +50,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         )
         return 2
 
+    if args.limit:
+        tasks = tasks[: args.limit]
+
     total = len(tasks) * len(languages) * len(models)
     print(
         f"{len(tasks)} tasks x {len(languages)} languages x {len(models)} models "
@@ -64,13 +67,31 @@ def cmd_run(args: argparse.Namespace) -> int:
         thinking=args.thinking,
         completion_fn=completion_fn,
         workers=args.workers,
+        api_base=args.api_base,
     )
     save_runs(records, args.out)
     print(f"wrote {len(records)} runs to {args.out}", file=sys.stderr)
 
-    errors = sum(1 for r in records if r.api_error)
-    if errors:
-        print(f"warning: {errors} runs failed with an API error", file=sys.stderr)
+    failed = [r for r in records if r.api_error]
+    if failed:
+        print(
+            f"\n{len(failed)} of {len(records)} runs failed with an API error.",
+            file=sys.stderr,
+        )
+        # One line per distinct error beats scrolling through LiteLLM's
+        # traceback for every single failed call.
+        seen: set[str] = set()
+        for record in failed:
+            short = (record.api_error or "").splitlines()[0][:300]
+            if short not in seen:
+                seen.add(short)
+                print(f"  - {short}", file=sys.stderr)
+        if len(failed) == len(records):
+            print(
+                "\nEvery run failed, so the report below is empty. Fix the error "
+                "above and re-run; nothing was charged for failed calls.",
+                file=sys.stderr,
+            )
 
     return cmd_score(
         argparse.Namespace(
@@ -120,6 +141,21 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--report", default="results/RESULTS.md")
     run.add_argument("--json-out", dest="json_out", default="results/scores.json")
     run.add_argument("--workers", type=int, default=4)
+    run.add_argument(
+        "--limit",
+        type=int,
+        default=0,
+        help="only run the first N tasks, for a cheap pilot",
+    )
+    run.add_argument(
+        "--api-base",
+        dest="api_base",
+        default=None,
+        help=(
+            "override the Sarvam base URL, e.g. https://api.sarvam.ai/v1 . "
+            "By default sarvam-105b uses /v1 and the open-weight models /v2."
+        ),
+    )
     run.add_argument(
         "--thinking",
         action="store_true",

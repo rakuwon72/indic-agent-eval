@@ -80,6 +80,21 @@ more mistakes in Hindi than English, more on nested arguments, and it
 sometimes gives up after the injected error — so every branch of the runner and
 the scorer fires.
 
+### If LiteLLM rejects the model
+
+Older LiteLLM builds have no built-in `sarvam/` provider and fail with a
+`Provider List:` error. The harness does not depend on that provider: it
+routes `sarvam/<id>` through LiteLLM's generic OpenAI provider against
+Sarvam's OpenAI-compatible endpoint, so any version works.
+
+`sarvam-105b` goes to `/v1` and the open-weight models to `/v2`. Override with:
+
+```bash
+python -m eval.cli run --models sarvam/sarvam-105b --api-base https://api.sarvam.ai/v2
+```
+
+Use `--limit N` to run only the first N tasks while you are checking setup.
+
 Sarvam-105B has a hybrid thinking mode. To test whether reasoning helps tool
 calling in Hindi:
 
