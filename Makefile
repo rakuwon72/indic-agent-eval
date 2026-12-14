@@ -1,0 +1,24 @@
+.PHONY: install verify run run-thinking score clean
+
+install:
+	pip install -r requirements.txt
+
+# Proves the pipeline works end to end without an API key or any credits.
+verify:
+	python -m eval.cli run --models mock --out results/mock_runs.jsonl \
+		--report results/MOCK_RESULTS.md --json-out results/mock_scores.json --workers 8
+
+# The real thing. Needs SARVAM_API_KEY in .env
+run:
+	python -m eval.cli run --models sarvam/sarvam-105b,sarvam/glm5.3,sarvam/gemma4 --workers 4
+
+run-thinking:
+	python -m eval.cli run --models sarvam/sarvam-105b --thinking \
+		--out results/runs_thinking.jsonl --report results/RESULTS_THINKING.md \
+		--json-out results/scores_thinking.json --workers 4
+
+score:
+	python -m eval.cli score
+
+clean:
+	rm -f results/*.jsonl results/*.json results/RESULTS*.md results/MOCK_RESULTS.md

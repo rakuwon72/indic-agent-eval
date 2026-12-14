@@ -1,0 +1,134 @@
+# indic-agent-eval
+
+**Does LLM tool calling get worse when the user stops writing in English?**
+
+Agent frameworks are built and benchmarked almost entirely in English. Indian
+products are not used in English. Somewhere between those two facts there is
+either a problem or there isn't, and as far as I can tell nobody has published
+the measurement.
+
+This is a small harness that measures it. Same task, same tools, same expected
+tool call — asked three ways:
+
+| | |
+| --- | --- |
+| `en` | English |
+| `hi` | Hindi, Devanagari |
+| `hi_latn` | Hinglish, romanised Hindi mixed with English, as people actually type |
+
+Thirty tasks across six tools, so ninety prompts per model.
+
+Models are called through [LiteLLM](https://docs.litellm.ai/), which has a
+built-in `sarvam/` provider, so the default run compares
+[Sarvam-105B](https://docs.sarvam.ai/) against the open-weight models served on
+the same endpoint (`glm5.3`, `gemma4`) using a single API key.
+
+## What gets measured
+
+Per run:
+
+| Metric | Meaning |
+| --- | --- |
+| **Tool selected** | the first tool called was the right one |
+| **Args correct** | every expected argument present and equal, nested ones included |
+| **Schema valid** | arguments validate against the tool's JSON Schema |
+| **Error recovery** | after an injected retryable failure, the model retried and succeeded |
+| **Hit turn cap** | the run never settled — the agent-loop failure mode that costs real money |
+| **No tool call** | the model answered in prose when it should have called a tool |
+
+Results are also broken out by **argument shape**. Two of the six tools take
+nested objects (`search_scheme` takes a `filters` object; `book_appointment`
+takes both `slot` and `patient`). Nested arguments are where tool calling tends
+to come apart, and a model can look fine on flat arguments while failing badly
+one level down.
+
+## The tools
+
+Chosen so the argument shapes vary, and so the content is Indian rather than
+the usual `get_weather(San Francisco)`:
+
+| Tool | Argument shape |
+| --- | --- |
+| `get_train_status` | two flat strings, one a date |
+| `convert_currency` | number + two enums |
+| `calculate_emi` | three numbers, precision matters |
+| `search_scheme` | string + **nested** `filters` object |
+| `book_appointment` | enum + **two nested** objects (`slot`, `patient`) |
+| `get_air_quality` | string + enum; **fails on first call** in every run |
+
+All six are deterministic local fakes. Nothing here hits a real service, so a
+run costs exactly one model call per turn and results are reproducible.
+
+## Running it
+
+```bash
+pip install -r requirements.txt
+cp .env.example .env        # then put your key in it
+```
+
+Get a key from [indus.sarvam.ai](https://indus.sarvam.ai/key-management).
+
+```bash
+make verify     # full pipeline against a mock model — no key, no credits
+make run        # sarvam-105b vs glm5.3 vs gemma4, 270 calls
+make score      # re-score existing runs without re-calling the API
+```
+
+`make verify` exists so you can confirm the harness works before spending
+anything. The mock answers from the task file and degrades itself on purpose —
+more mistakes in Hindi than English, more on nested arguments, and it
+sometimes gives up after the injected error — so every branch of the runner and
+the scorer fires.
+
+Sarvam-105B has a hybrid thinking mode. To test whether reasoning helps tool
+calling in Hindi:
+
+```bash
+make run-thinking
+```
+
+Runs are written to `results/runs.jsonl` as full transcripts, and scoring is a
+pure function over that file. You can re-score without re-running.
+
+## Results
+
+Not published yet — run it and open `results/RESULTS.md`.
+
+Results are deliberately not committed by default (`.gitignore` excludes
+`results/*`), because a results file with no transcript behind it is worth
+nothing. Commit `RESULTS.md` alongside the `runs.jsonl` that produced it.
+
+## Limitations
+
+Worth being straight about, since the whole point is to produce an honest
+measurement:
+
+- **Thirty tasks is small.** Differences under roughly ten points are noise at
+  this sample size. It is enough to spot a real gap, not enough to rank models
+  that are close.
+- **The Hindi and Hinglish prompts are mine**, written to be natural rather than
+  translated literally. Another writer would produce a slightly different set.
+  Hinglish especially has no standard orthography.
+- **Argument expectations assume one correct answer.** Tasks are written to
+  leave one reasonable interpretation, but free-text arguments such as
+  `search_scheme.query` are excluded from scoring for exactly that reason.
+- **`temperature=0`, single sample per cell.** No variance estimate. Running
+  with `n>1` and reporting spread would be the obvious next step.
+- **Tools are fakes.** This measures whether a model can form a correct call,
+  not whether it can cope with a real API's edge cases.
+
+## Layout
+
+```
+eval/tools.py     tool schemas + deterministic fake implementations
+eval/tasks.py     task loading and validation
+eval/runner.py    the agent loop; records full transcripts
+eval/scoring.py   metrics, pure functions over transcripts
+eval/report.py    markdown tables
+eval/mock.py      self-degrading fake model for `make verify`
+data/tasks.yaml   30 tasks x 3 languages
+```
+
+## Licence
+
+MIT.

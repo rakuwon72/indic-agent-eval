@@ -1,0 +1,14 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Run artefacts. Commit a RESULTS.md deliberately when the numbers are real.
+results/*
+!results/.gitkeep
+
+.DS_Store

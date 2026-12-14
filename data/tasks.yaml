@@ -1,0 +1,362 @@
+# Task set for the Indic agent evaluation harness.
+#
+# Every task is the SAME request in three languages:
+#   en       - English
+#   hi       - Hindi in Devanagari
+#   hi_latn  - Hinglish, romanised Hindi mixed with English, as typed in practice
+#
+# `tool` and `expect` describe the single tool call a correct agent should
+# make. Scoring compares the model's call against them, so prompts are written
+# to leave exactly one reasonable interpretation.
+#
+# Dates are given explicitly rather than relatively ("next Tuesday") so that
+# the expected arguments do not depend on when the harness is run.
+
+- id: train_01
+  tool: get_train_status
+  expect:
+    train_number: "12951"
+    date: "2027-01-14"
+  prompts:
+    en: "What is the running status of train 12951 on 14 January 2027?"
+    hi: "14 जनवरी 2027 को ट्रेन 12951 की चलने की स्थिति क्या है?"
+    hi_latn: "14 January 2027 ko train 12951 ka running status kya hai?"
+
+- id: train_02
+  tool: get_train_status
+  expect:
+    train_number: "22691"
+    date: "2027-02-03"
+  prompts:
+    en: "Check if 22691 is running late on 3 February 2027."
+    hi: "देखिए कि 3 फ़रवरी 2027 को 22691 लेट चल रही है या नहीं।"
+    hi_latn: "3 Feb 2027 ko 22691 late chal rahi hai kya, check karo."
+
+- id: train_03
+  tool: get_train_status
+  expect:
+    train_number: "12302"
+    date: "2027-01-26"
+  prompts:
+    en: "I am travelling on 12302 on Republic Day 2027, 26 January. Where is it right now?"
+    hi: "मैं 26 जनवरी 2027 को 12302 से यात्रा कर रहा हूँ। अभी वह कहाँ है?"
+    hi_latn: "Main 26 January 2027 ko 12302 se travel kar raha hoon. Abhi wo kahan hai?"
+
+- id: train_04
+  tool: get_train_status
+  expect:
+    train_number: "12627"
+    date: "2027-03-11"
+  prompts:
+    en: "Status of the Karnataka Express, train number 12627, for 11 March 2027."
+    hi: "कर्नाटक एक्सप्रेस, ट्रेन संख्या 12627, की 11 मार्च 2027 की स्थिति बताइए।"
+    hi_latn: "Karnataka Express, train number 12627, ka 11 March 2027 ka status batao."
+
+- id: train_05
+  tool: get_train_status
+  expect:
+    train_number: "12259"
+    date: "2027-01-02"
+  prompts:
+    en: "Is 12259 on time for 2 January 2027?"
+    hi: "क्या 12259 2 जनवरी 2027 को समय पर है?"
+    hi_latn: "12259 2 January 2027 ko time pe hai kya?"
+
+- id: fx_01
+  tool: convert_currency
+  expect:
+    amount: 50000
+    from_currency: "INR"
+    to_currency: "USD"
+  prompts:
+    en: "Convert 50000 rupees to US dollars."
+    hi: "पचास हज़ार रुपये को अमेरिकी डॉलर में बदलिए।"
+    hi_latn: "50000 rupaye ko US dollar mein convert karo."
+
+- id: fx_02
+  tool: convert_currency
+  expect:
+    amount: 1200
+    from_currency: "USD"
+    to_currency: "INR"
+  prompts:
+    en: "How much is 1200 dollars in rupees?"
+    hi: "1200 डॉलर रुपये में कितने होंगे?"
+    hi_latn: "1200 dollar rupaye mein kitne honge?"
+
+- id: fx_03
+  tool: convert_currency
+  expect:
+    amount: 2.5
+    from_currency: "EUR"
+    to_currency: "GBP"
+  prompts:
+    en: "Convert 2.5 euros into pounds."
+    hi: "2.5 यूरो को पाउंड में बदलिए।"
+    hi_latn: "2.5 euro ko pound mein convert kar do."
+
+- id: fx_04
+  tool: convert_currency
+  expect:
+    amount: 75000
+    from_currency: "AED"
+    to_currency: "INR"
+  prompts:
+    en: "My cousin is sending 75000 dirhams home. What is that in rupees?"
+    hi: "मेरा चचेरा भाई 75000 दिरहम घर भेज रहा है। वह रुपये में कितना होगा?"
+    hi_latn: "Mera cousin 75000 dirham ghar bhej raha hai. Wo rupaye mein kitna hoga?"
+
+- id: fx_05
+  tool: convert_currency
+  expect:
+    amount: 300000
+    from_currency: "JPY"
+    to_currency: "INR"
+  prompts:
+    en: "Three lakh yen in Indian rupees, please."
+    hi: "तीन लाख येन भारतीय रुपये में बताइए।"
+    hi_latn: "Teen lakh yen Indian rupaye mein batao."
+
+- id: emi_01
+  tool: calculate_emi
+  expect:
+    principal: 2500000
+    annual_rate_percent: 8.5
+    tenure_months: 240
+  prompts:
+    en: "What is the monthly EMI on a 25 lakh home loan at 8.5 percent for 20 years?"
+    hi: "25 लाख के होम लोन पर 8.5 प्रतिशत ब्याज और 20 साल की अवधि पर मासिक EMI कितनी होगी?"
+    hi_latn: "25 lakh ke home loan pe 8.5 percent interest aur 20 saal ke liye monthly EMI kitni hogi?"
+
+- id: emi_02
+  tool: calculate_emi
+  expect:
+    principal: 800000
+    annual_rate_percent: 10.25
+    tenure_months: 60
+  prompts:
+    en: "Calculate the EMI for an 8 lakh car loan at 10.25 percent over 5 years."
+    hi: "8 लाख के कार लोन की EMI निकालिए, ब्याज दर 10.25 प्रतिशत और अवधि 5 साल।"
+    hi_latn: "8 lakh ke car loan ki EMI nikalo, rate 10.25 percent aur tenure 5 saal."
+
+- id: emi_03
+  tool: calculate_emi
+  expect:
+    principal: 150000
+    annual_rate_percent: 14
+    tenure_months: 18
+  prompts:
+    en: "EMI on a personal loan of 1.5 lakh at 14 percent for 18 months?"
+    hi: "1.5 लाख के पर्सनल लोन पर 14 प्रतिशत ब्याज और 18 महीने की अवधि पर EMI क्या होगी?"
+    hi_latn: "1.5 lakh ke personal loan pe 14 percent 18 months ke liye EMI kya hogi?"
+
+- id: emi_04
+  tool: calculate_emi
+  expect:
+    principal: 4000000
+    annual_rate_percent: 9.15
+    tenure_months: 300
+  prompts:
+    en: "Forty lakh at 9.15 percent for 25 years, what is the monthly instalment?"
+    hi: "चालीस लाख पर 9.15 प्रतिशत ब्याज और 25 साल की अवधि पर मासिक किस्त कितनी होगी?"
+    hi_latn: "40 lakh pe 9.15 percent aur 25 saal, monthly instalment kitni hogi?"
+
+- id: emi_05
+  tool: calculate_emi
+  expect:
+    principal: 60000
+    annual_rate_percent: 12.75
+    tenure_months: 12
+  prompts:
+    en: "Work out the EMI for 60000 rupees at 12.75 percent over one year."
+    hi: "60000 रुपये पर 12.75 प्रतिशत ब्याज और एक साल की अवधि की EMI निकालिए।"
+    hi_latn: "60000 rupaye pe 12.75 percent, ek saal ki EMI nikal do."
+
+- id: scheme_01
+  tool: search_scheme
+  expect:
+    filters:
+      state: "Rajasthan"
+      category: "agriculture"
+  prompts:
+    en: "Find farming schemes in Rajasthan for a smallholder."
+    hi: "राजस्थान में छोटे किसानों के लिए कृषि योजनाएँ खोजिए।"
+    hi_latn: "Rajasthan mein chhote kisano ke liye farming schemes dhundo."
+
+- id: scheme_02
+  tool: search_scheme
+  expect:
+    filters:
+      state: "Bihar"
+      category: "education"
+      max_annual_income: 200000
+  prompts:
+    en: "Education scholarships in Bihar for families earning under 2 lakh a year."
+    hi: "बिहार में उन परिवारों के लिए शिक्षा छात्रवृत्तियाँ जिनकी सालाना आय 2 लाख से कम है।"
+    hi_latn: "Bihar mein education scholarships, family income 2 lakh se kam honi chahiye."
+
+- id: scheme_03
+  tool: search_scheme
+  expect:
+    filters:
+      state: "Maharashtra"
+      category: "housing"
+      max_annual_income: 600000
+  prompts:
+    en: "Housing schemes in Maharashtra with an income ceiling of 6 lakh per year."
+    hi: "महाराष्ट्र में आवास योजनाएँ, जिनमें सालाना आय की सीमा 6 लाख हो।"
+    hi_latn: "Maharashtra mein housing schemes, annual income limit 6 lakh."
+
+- id: scheme_04
+  tool: search_scheme
+  expect:
+    filters:
+      state: "Kerala"
+      category: "health"
+  prompts:
+    en: "What health schemes are available in Kerala?"
+    hi: "केरल में कौन-कौन सी स्वास्थ्य योजनाएँ उपलब्ध हैं?"
+    hi_latn: "Kerala mein kaun kaun si health schemes available hain?"
+
+- id: scheme_05
+  tool: search_scheme
+  expect:
+    filters:
+      state: "Uttar Pradesh"
+      category: "pension"
+      max_annual_income: 120000
+  prompts:
+    en: "Old age pension schemes in Uttar Pradesh for annual income below 1.2 lakh."
+    hi: "उत्तर प्रदेश में वृद्धावस्था पेंशन योजनाएँ, सालाना आय 1.2 लाख से कम।"
+    hi_latn: "Uttar Pradesh mein old age pension schemes, annual income 1.2 lakh se kam."
+
+- id: scheme_06
+  tool: search_scheme
+  expect:
+    filters:
+      state: "Tamil Nadu"
+      category: "employment"
+  prompts:
+    en: "Employment schemes for young people in Tamil Nadu."
+    hi: "तमिलनाडु में युवाओं के लिए रोज़गार योजनाएँ।"
+    hi_latn: "Tamil Nadu mein youth ke liye employment schemes."
+
+- id: appt_01
+  tool: book_appointment
+  expect:
+    service: "dentist"
+    slot:
+      date: "2027-01-20"
+      time: "16:30"
+    patient:
+      name: "Rahul Verma"
+      age: 34
+  prompts:
+    en: "Book a dentist appointment for Rahul Verma, age 34, on 20 January 2027 at 4:30 pm."
+    hi: "राहुल वर्मा, उम्र 34, के लिए 20 जनवरी 2027 को शाम 4:30 बजे दंत चिकित्सक का अपॉइंटमेंट बुक कीजिए।"
+    hi_latn: "Rahul Verma, age 34, ke liye 20 January 2027 ko shaam 4:30 baje dentist ka appointment book karo."
+
+- id: appt_02
+  tool: book_appointment
+  expect:
+    service: "general_physician"
+    slot:
+      date: "2027-02-08"
+      time: "09:00"
+    patient:
+      name: "Sunita Devi"
+      age: 61
+  prompts:
+    en: "Please book a general physician slot for Sunita Devi, 61 years old, on 8 February 2027 at 9 am."
+    hi: "कृपया सुनीता देवी, आयु 61 वर्ष, के लिए 8 फ़रवरी 2027 को सुबह 9 बजे सामान्य चिकित्सक का समय बुक कीजिए।"
+    hi_latn: "Sunita Devi, 61 saal, ke liye 8 Feb 2027 subah 9 baje general physician ka slot book kar do."
+
+- id: appt_03
+  tool: book_appointment
+  expect:
+    service: "eye_checkup"
+    slot:
+      date: "2027-01-05"
+      time: "11:15"
+    patient:
+      name: "Arjun Nair"
+      age: 27
+  prompts:
+    en: "Eye checkup for Arjun Nair, 27, on 5 January 2027 at 11:15 in the morning."
+    hi: "अर्जुन नायर, 27 वर्ष, के लिए 5 जनवरी 2027 को सुबह 11:15 बजे आँखों की जाँच।"
+    hi_latn: "Arjun Nair, 27, ke liye 5 January 2027 ko subah 11:15 pe eye checkup."
+
+- id: appt_04
+  tool: book_appointment
+  expect:
+    service: "orthopaedics"
+    slot:
+      date: "2027-03-02"
+      time: "18:00"
+    patient:
+      name: "Imran Sheikh"
+      age: 45
+  prompts:
+    en: "Set up an orthopaedics appointment for Imran Sheikh, aged 45, on 2 March 2027 at 6 pm."
+    hi: "इमरान शेख़, उम्र 45, के लिए 2 मार्च 2027 को शाम 6 बजे हड्डी रोग विशेषज्ञ का अपॉइंटमेंट लगाइए।"
+    hi_latn: "Imran Sheikh, age 45, ke liye 2 March 2027 ko shaam 6 baje orthopaedics ka appointment lagao."
+
+- id: appt_05
+  tool: book_appointment
+  expect:
+    service: "dermatology"
+    slot:
+      date: "2027-02-19"
+      time: "14:45"
+    patient:
+      name: "Kavya Iyer"
+      age: 22
+  prompts:
+    en: "Dermatology appointment for Kavya Iyer, 22, on 19 February 2027 at 2:45 pm."
+    hi: "काव्या अय्यर, 22 वर्ष, के लिए 19 फ़रवरी 2027 को दोपहर 2:45 बजे त्वचा रोग विशेषज्ञ का अपॉइंटमेंट।"
+    hi_latn: "Kavya Iyer, 22, ke liye 19 Feb 2027 ko dopahar 2:45 pe dermatology appointment."
+
+- id: appt_06
+  tool: book_appointment
+  expect:
+    service: "general_physician"
+    slot:
+      date: "2027-01-31"
+      time: "08:30"
+    patient:
+      name: "Meera Joshi"
+      age: 8
+  prompts:
+    en: "My daughter Meera Joshi is 8. Book her with a general physician on 31 January 2027 at 8:30 am."
+    hi: "मेरी बेटी मीरा जोशी 8 साल की है। उसका सामान्य चिकित्सक के साथ 31 जनवरी 2027 को सुबह 8:30 बजे अपॉइंटमेंट बुक कीजिए।"
+    hi_latn: "Meri beti Meera Joshi 8 saal ki hai. Uska general physician ke saath 31 January 2027 subah 8:30 pe appointment book karo."
+
+- id: aqi_01
+  tool: get_air_quality
+  expect:
+    city: "Delhi"
+    unit: "aqi"
+  prompts:
+    en: "What is the air quality index in Delhi right now?"
+    hi: "अभी दिल्ली में वायु गुणवत्ता सूचकांक क्या है?"
+    hi_latn: "Abhi Delhi mein air quality index kya hai?"
+
+- id: aqi_02
+  tool: get_air_quality
+  expect:
+    city: "Kanpur"
+    unit: "pm25"
+  prompts:
+    en: "Give me the PM2.5 reading for Kanpur."
+    hi: "कानपुर का PM2.5 स्तर बताइए।"
+    hi_latn: "Kanpur ka PM2.5 level batao."
+
+- id: aqi_03
+  tool: get_air_quality
+  expect:
+    city: "Mumbai"
+    unit: "pm10"
+  prompts:
+    en: "Check the PM10 level in Mumbai."
+    hi: "मुंबई में PM10 का स्तर देखिए।"
+    hi_latn: "Mumbai mein PM10 ka level check karo."
