@@ -125,6 +125,63 @@ def cmd_score(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_inspect(args: argparse.Namespace) -> int:
+    """Print raw transcripts, so a surprising number can be checked by eye.
+
+    A metric is only worth reporting if you have looked at the runs behind
+    it. In particular, a high "no tool call" rate can mean the model
+    declined, or it can mean the harness failed to parse a call that was
+    actually there.
+    """
+    runs = load_runs(args.runs)
+
+    if args.model:
+        runs = [r for r in runs if r["model"] == args.model]
+    if args.language:
+        runs = [r for r in runs if r["language"] == args.language]
+
+    if args.filter == "no-call":
+        runs = [r for r in runs if not r["tool_calls"] and not r["api_error"]]
+    elif args.filter == "wrong-tool":
+        runs = [
+            r
+            for r in runs
+            if r["tool_calls"] and r["tool_calls"][0]["name"] != r["expected_tool"]
+        ]
+    elif args.filter == "bad-args":
+        runs = [
+            r
+            for r in runs
+            if r["tool_calls"]
+            and not score_run(r)["args_correct"]
+            and score_run(r)["tool_selected"]
+        ]
+    elif args.filter == "errors":
+        runs = [r for r in runs if r["api_error"]]
+
+    if not runs:
+        print("no runs matched", file=sys.stderr)
+        return 0
+
+    print(f"{len(runs)} matching runs; showing {min(args.n, len(runs))}\n")
+    for run in runs[: args.n]:
+        print("=" * 72)
+        print(f"{run['task_id']}  [{run['language']}]  {run['model']}")
+        print(f"expected : {run['expected_tool']}({json.dumps(run['expected_args'], ensure_ascii=False)})")
+        print(f"prompt   : {run['prompt']}")
+        if run["api_error"]:
+            print(f"API ERROR: {run['api_error']}")
+        for call in run["tool_calls"]:
+            print(f"called   : {call['name']}({call['raw_arguments']})")
+            print(f"  result : {json.dumps(call['result'], ensure_ascii=False)[:200]}")
+        if not run["tool_calls"]:
+            print("called   : (no tool call)")
+        if run["final_text"]:
+            print(f"said     : {run['final_text'][:600]}")
+        print()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="eval")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -168,6 +225,18 @@ def main(argv: list[str] | None = None) -> int:
     score.add_argument("--out", default="results/RESULTS.md")
     score.add_argument("--json-out", dest="json_out", default="results/scores.json")
     score.set_defaults(func=cmd_score, thinking=False)
+
+    inspect = sub.add_parser("inspect", help="print raw transcripts for eyeballing")
+    inspect.add_argument("--runs", default="results/runs.jsonl")
+    inspect.add_argument("--model", default="", help="e.g. sarvam/sarvam-105b")
+    inspect.add_argument("--language", default="", help="en, hi or hi_latn")
+    inspect.add_argument(
+        "--filter",
+        default="no-call",
+        choices=["no-call", "wrong-tool", "bad-args", "errors", "all"],
+    )
+    inspect.add_argument("-n", type=int, default=3, help="how many to print")
+    inspect.set_defaults(func=cmd_inspect)
 
     args = parser.parse_args(argv)
     return args.func(args)
