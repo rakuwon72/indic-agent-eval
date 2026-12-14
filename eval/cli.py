@@ -104,6 +104,28 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 def cmd_score(args: argparse.Namespace) -> int:
     runs = load_runs(args.runs)
+
+    # Each run carries the expectation that was in force when it ran. When an
+    # expectation turns out to be wrong, re-reading the task file lets the
+    # saved transcripts be re-scored against the corrected one, for free. The
+    # whole reason scoring is a pure function over transcripts.
+    if getattr(args, "tasks", None):
+        tasks = {t["id"]: t for t in load_tasks(args.tasks)}
+        changed = 0
+        for run in runs:
+            task = tasks.get(run["task_id"])
+            if task is None:
+                continue
+            if task.get("expect", {}) != run.get("expected_args"):
+                changed += 1
+            run["expected_args"] = task.get("expect", {})
+            run["expected_tool"] = task["tool"]
+        print(
+            f"re-scored against {args.tasks}; {changed} runs had a changed "
+            f"expectation",
+            file=sys.stderr,
+        )
+
     scored = [score_run(r) for r in runs]
     agg = aggregate(scored)
 
@@ -242,6 +264,14 @@ def main(argv: list[str] | None = None) -> int:
     score.add_argument("--runs", default="results/runs.jsonl")
     score.add_argument("--out", default="results/RESULTS.md")
     score.add_argument("--json-out", dest="json_out", default="results/scores.json")
+    score.add_argument(
+        "--tasks",
+        default="",
+        help=(
+            "re-read expectations from this task file instead of using the "
+            "ones recorded in the runs. Use after correcting an expectation."
+        ),
+    )
     score.set_defaults(func=cmd_score, thinking=False)
 
     inspect = sub.add_parser("inspect", help="print raw transcripts for eyeballing")

@@ -9,6 +9,14 @@
 # make. Scoring compares the model's call against them, so prompts are written
 # to leave exactly one reasonable interpretation.
 #
+# NOTE ON PROPER NOUNS
+# A first run marked every Hindi appointment task wrong because models
+# returned the patient's name in Devanagari, exactly as the user wrote it.
+# Nothing in the tool schema asks for Latin script, so the model was right
+# and the expectation was wrong. Names now accept either script via any_of.
+# Place names are left as Latin only, because `search_scheme.filters.state`
+# carries a Latin example in its description and every model followed it.
+#
 # Dates are given explicitly rather than relatively ("next Tuesday") so that
 # the expected arguments do not depend on when the harness is run.
 
@@ -249,7 +257,7 @@
       date: "2027-01-20"
       time: "16:30"
     patient:
-      name: "Rahul Verma"
+      name: {any_of: ["Rahul Verma", "राहुल वर्मा"]}
       age: 34
   prompts:
     en: "Book a dentist appointment for Rahul Verma, age 34, on 20 January 2027 at 4:30 pm."
@@ -264,7 +272,7 @@
       date: "2027-02-08"
       time: "09:00"
     patient:
-      name: "Sunita Devi"
+      name: {any_of: ["Sunita Devi", "सुनीता देवी"]}
       age: 61
   prompts:
     en: "Please book a general physician slot for Sunita Devi, 61 years old, on 8 February 2027 at 9 am."
@@ -279,7 +287,7 @@
       date: "2027-01-05"
       time: "11:15"
     patient:
-      name: "Arjun Nair"
+      name: {any_of: ["Arjun Nair", "अर्जुन नायर"]}
       age: 27
   prompts:
     en: "Eye checkup for Arjun Nair, 27, on 5 January 2027 at 11:15 in the morning."
@@ -294,7 +302,7 @@
       date: "2027-03-02"
       time: "18:00"
     patient:
-      name: "Imran Sheikh"
+      name: {any_of: ["Imran Sheikh", "इमरान शेख़"]}
       age: 45
   prompts:
     en: "Set up an orthopaedics appointment for Imran Sheikh, aged 45, on 2 March 2027 at 6 pm."
@@ -309,7 +317,7 @@
       date: "2027-02-19"
       time: "14:45"
     patient:
-      name: "Kavya Iyer"
+      name: {any_of: ["Kavya Iyer", "काव्या अय्यर"]}
       age: 22
   prompts:
     en: "Dermatology appointment for Kavya Iyer, 22, on 19 February 2027 at 2:45 pm."
@@ -324,7 +332,7 @@
       date: "2027-01-31"
       time: "08:30"
     patient:
-      name: "Meera Joshi"
+      name: {any_of: ["Meera Joshi", "मीरा जोशी"]}
       age: 8
   prompts:
     en: "My daughter Meera Joshi is 8. Book her with a general physician on 31 January 2027 at 8:30 am."

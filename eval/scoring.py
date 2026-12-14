@@ -57,8 +57,18 @@ def _scalars_equal(expected: Any, actual: Any) -> bool:
 
 
 def subset_match(expected: Any, actual: Any) -> bool:
-    """True when every key in `expected` appears in `actual` with an equal value."""
+    """True when every key in `expected` appears in `actual` with an equal value.
+
+    An expectation of the form ``{"any_of": [...]}`` accepts any one of the
+    listed values. This exists because of a real scoring bug: proper nouns
+    written in Devanagari were being marked wrong for being returned in
+    Devanagari, when nothing in the tool schema ever asked for Latin script.
+    Where a value has more than one legitimate form, the expectation has to
+    say so, or the benchmark measures its own assumptions.
+    """
     if isinstance(expected, dict):
+        if set(expected) == {"any_of"}:
+            return any(subset_match(option, actual) for option in expected["any_of"])
         if not isinstance(actual, dict):
             return False
         return all(

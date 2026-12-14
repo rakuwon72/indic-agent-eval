@@ -129,6 +129,31 @@ Results are deliberately not committed by default (`.gitignore` excludes
 `results/*`), because a results file with no transcript behind it is worth
 nothing. Commit `RESULTS.md` alongside the `runs.jsonl` that produced it.
 
+## A scoring bug worth knowing about
+
+The first clean run showed Hindi argument accuracy at 80% for two of three
+models, against 100% for English and Hinglish. It looked like a real
+cross-lingual gap.
+
+It was not. Every failure was the same thing: given `राहुल वर्मा` in the
+prompt, models put `राहुल वर्मा` in the `patient.name` field, and the
+expectation said `Rahul Verma`. Nothing in the tool schema asks for Latin
+script. The models were right and the benchmark was wrong.
+
+Two things follow, and both are more interesting than the gap would have been:
+
+1. **Cross-lingual evals manufacture phantom degradation** when ground truth
+   is written in English and the comparison is exact. Expectations now use
+   `any_of` for values with more than one legitimate form.
+2. **A single example in a parameter description decides the output script.**
+   `search_scheme.filters.state` is described as *"Full state name, e.g.
+   'Rajasthan'"* and every model returned Latin in every language.
+   `patient.name` has no description, and models mirrored the user's script.
+   If a tool needs a particular script, the schema has to say so.
+
+Because scoring is a pure function over saved transcripts, correcting this
+cost nothing — the same runs were re-scored with `--tasks`, no new API calls.
+
 ## Limitations
 
 Worth being straight about, since the whole point is to produce an honest
