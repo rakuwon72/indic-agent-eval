@@ -143,13 +143,24 @@ def render(agg: dict[str, Any], meta: dict[str, Any] | None = None) -> str:
     out.extend(["## By language", ""])
     out.extend(_language_tables(agg))
 
-    out.extend(["## Token usage", ""])
-    out.append(
-        "Reasoning tokens are billed as output tokens, so a visible-reasoning "
-        "model can cost several times what its input size suggests."
+    has_tokens = any(
+        agg["by_model"][m]["prompt_tokens"] or agg["by_model"][m]["completion_tokens"]
+        for m in agg["models"]
     )
-    out.append("")
-    out.extend(_token_table(agg))
+    out.extend(["## Token usage", ""])
+    if has_tokens:
+        out.append(
+            "Reasoning tokens are billed as output tokens, so a "
+            "visible-reasoning model can cost several times what its input "
+            "size suggests."
+        )
+        out.append("")
+        out.extend(_token_table(agg))
+    else:
+        out.append(
+            "_Not recorded for these runs._ Token usage was added after they "
+            "were collected; re-run to populate it."
+        )
     out.append("")
 
     out.extend(["## By argument shape", ""])
