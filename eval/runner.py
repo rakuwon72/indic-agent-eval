@@ -13,6 +13,9 @@ from __future__ import annotations
 
 import json
 import os
+import random
+import re
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field, asdict
@@ -103,6 +106,79 @@ def _default_completion_fn(**kwargs: Any) -> Any:
     return completion(**kwargs)
 
 
+# --------------------------------------------------------------------------
+# Rate limiting
+# --------------------------------------------------------------------------
+#
+# Sarvam's free plan allows 60 requests per minute, but the limiter reacts to
+# how fast connections are opened rather than how many are open, so an
+# unpaced burst gets 429s well under that ceiling. Without this, rate-limit
+# failures land in the results as if they were model failures, which is worse
+# than a slow run: it is a wrong one.
+
+DEFAULT_RPM = 40
+MAX_RETRIES = 5
+
+
+class RateLimiter:
+    """Process-wide pacer. Threads take turns at a fixed minimum interval."""
+
+    def __init__(self, requests_per_minute: int = DEFAULT_RPM) -> None:
+        self._interval = 60.0 / max(1, requests_per_minute)
+        self._lock = threading.Lock()
+        self._next_at = 0.0
+
+    def acquire(self) -> None:
+        with self._lock:
+            now = time.monotonic()
+            wait = max(0.0, self._next_at - now)
+            self._next_at = max(now, self._next_at) + self._interval
+        if wait:
+            time.sleep(wait)
+
+
+_RETRY_AFTER = re.compile(r"retry[- ]after['\":\s]+(\d+(?:\.\d+)?)", re.IGNORECASE)
+
+
+def _is_rate_limit(exc: Exception) -> bool:
+    text = f"{type(exc).__name__} {exc}".lower()
+    return (
+        "ratelimit" in text
+        or "rate_limit" in text
+        or "rate limit" in text
+        or " 429" in text
+        or "'429'" in text
+    )
+
+
+def _retry_after_seconds(exc: Exception) -> float | None:
+    match = _RETRY_AFTER.search(str(exc))
+    return float(match.group(1)) if match else None
+
+
+def call_with_retry(
+    completion_fn: "CompletionFn",
+    kwargs: dict[str, Any],
+    limiter: RateLimiter | None,
+    max_retries: int = MAX_RETRIES,
+) -> Any:
+    """Call the model, pacing requests and backing off on 429."""
+    last: Exception | None = None
+    for attempt in range(max_retries + 1):
+        if limiter is not None:
+            limiter.acquire()
+        try:
+            return completion_fn(**kwargs)
+        except Exception as exc:  # noqa: BLE001 - re-raised below if not retryable
+            last = exc
+            if not _is_rate_limit(exc) or attempt == max_retries:
+                raise
+            delay = _retry_after_seconds(exc) or min(30.0, 2.0**attempt)
+            time.sleep(delay + random.uniform(0, 0.75))
+    assert last is not None
+    raise last
+
+
 def _extract_tool_calls(message: Any) -> list[Any]:
     calls = getattr(message, "tool_calls", None)
     if calls:
@@ -127,6 +203,8 @@ def run_one(
     completion_fn: CompletionFn | None = None,
     max_turns: int = MAX_TURNS,
     api_base: str | None = None,
+    limiter: RateLimiter | None = None,
+    max_retries: int = MAX_RETRIES,
 ) -> RunRecord:
     """Run a single task in a single language against a single model."""
     is_mock = completion_fn is not None
@@ -167,7 +245,9 @@ def run_one(
                 # Sarvam exposes hybrid thinking through reasoning_effort.
                 kwargs["reasoning_effort"] = "medium"
 
-            response = completion_fn(**kwargs)
+            response = call_with_retry(
+                completion_fn, kwargs, None if is_mock else limiter, max_retries
+            )
             message = response.choices[0].message
             raw_calls = _extract_tool_calls(message)
 
@@ -234,8 +314,13 @@ def run_matrix(
     completion_fn: CompletionFn | None = None,
     workers: int = 4,
     api_base: str | None = None,
+    requests_per_minute: int = DEFAULT_RPM,
+    max_retries: int = MAX_RETRIES,
 ) -> list[RunRecord]:
     """Run every (task, language, model) combination."""
+    limiter = (
+        None if completion_fn is not None else RateLimiter(requests_per_minute)
+    )
     jobs = [
         (task, lang, model)
         for model in models
@@ -248,7 +333,14 @@ def run_matrix(
         for task, lang, model in jobs:
             records.append(
                 run_one(
-                    task, lang, model, thinking, completion_fn, api_base=api_base
+                    task,
+                    lang,
+                    model,
+                    thinking,
+                    completion_fn,
+                    api_base=api_base,
+                    limiter=limiter,
+                    max_retries=max_retries,
                 )
             )
         return records
@@ -263,6 +355,8 @@ def run_matrix(
                 thinking,
                 completion_fn,
                 api_base=api_base,
+                limiter=limiter,
+                max_retries=max_retries,
             ): (task["id"], lang, model)
             for task, lang, model in jobs
         }

@@ -80,6 +80,22 @@ more mistakes in Hindi than English, more on nested arguments, and it
 sometimes gives up after the injected error — so every branch of the runner and
 the scorer fires.
 
+### Rate limits
+
+Sarvam's free plan allows 60 requests per minute and penalises bursts, so an
+unpaced run collects 429s that land in the results as if they were model
+failures. The harness paces itself to 40 req/min by default and retries 429s
+with exponential backoff, honouring `Retry-After` when it is given.
+
+If you still see rate-limit errors, slow it down:
+
+```bash
+python -m eval.cli run --models sarvam/sarvam-105b --rpm 20 --workers 2
+```
+
+Any run that ends in an API error is counted and reported separately, and the
+report refuses to let you read past it. **A failed call is not a model result.**
+
 ### If LiteLLM rejects the model
 
 Older LiteLLM builds have no built-in `sarvam/` provider and fail with a

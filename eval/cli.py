@@ -68,6 +68,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         completion_fn=completion_fn,
         workers=args.workers,
         api_base=args.api_base,
+        requests_per_minute=args.rpm,
+        max_retries=args.max_retries,
     )
     save_runs(records, args.out)
     print(f"wrote {len(records)} runs to {args.out}", file=sys.stderr)
@@ -197,7 +199,23 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--out", default="results/runs.jsonl")
     run.add_argument("--report", default="results/RESULTS.md")
     run.add_argument("--json-out", dest="json_out", default="results/scores.json")
-    run.add_argument("--workers", type=int, default=4)
+    run.add_argument("--workers", type=int, default=3)
+    run.add_argument(
+        "--rpm",
+        type=int,
+        default=40,
+        help=(
+            "requests per minute ceiling. Sarvam's free plan allows 60 and "
+            "penalises bursts, so the default leaves headroom."
+        ),
+    )
+    run.add_argument(
+        "--max-retries",
+        dest="max_retries",
+        type=int,
+        default=5,
+        help="retries with backoff on a 429 before giving up on a run",
+    )
     run.add_argument(
         "--limit",
         type=int,

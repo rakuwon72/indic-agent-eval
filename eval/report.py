@@ -31,16 +31,46 @@ def _cell(value: float | None) -> str:
 
 def _overall_table(agg: dict[str, Any]) -> list[str]:
     lines = [
-        "| Model | n | Tool selected | Args correct | Schema valid | Error recovery | Hit turn cap | No tool call |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Model | n | API errors | Tool selected | Args correct | Schema valid | Error recovery | Hit turn cap | No tool call |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for model in agg["models"]:
         s = agg["by_model"][model]
         lines.append(
-            f"| `{model}` | {s['n']} | {_cell(s['tool_selected'])} | "
+            f"| `{model}` | {s['n']} | {s['api_errors']} | {_cell(s['tool_selected'])} | "
             f"{_cell(s['args_correct'])} | {_cell(s['schema_valid'])} | "
             f"{_cell(s['recovered'])} | {_cell(s['looped'])} | {_cell(s['no_call'])} |"
         )
+    return lines
+
+
+def _error_warning(agg: dict[str, Any]) -> list[str]:
+    """Shout about API errors. A failed call is not a model result."""
+    noisy = [
+        (m, agg["by_model"][m]["api_errors"], agg["by_model"][m]["n"])
+        for m in agg["models"]
+        if agg["by_model"][m]["api_errors"]
+    ]
+    if not noisy:
+        return []
+
+    lines = ["> **These numbers are not usable as they stand.**", ">"]
+    for model, errors, n in noisy:
+        pct = 100.0 * errors / n if n else 0.0
+        lines.append(f"> - `{model}`: {errors} of {n} runs ({pct:.1f}%) failed with an API error.")
+    lines.extend(
+        [
+            ">",
+            "> A failed call is not a model result. Failed runs score zero on every "
+            "metric and inflate the 'No tool call' rate, so any model with errors "
+            "here is being understated by an unknown amount. Find out why with:",
+            ">",
+            "> ```",
+            "> python -m eval.cli inspect --runs results/runs.jsonl --filter errors -n 3",
+            "> ```",
+            "",
+        ]
+    )
     return lines
 
 
@@ -87,6 +117,8 @@ def render(agg: dict[str, Any], meta: dict[str, Any] | None = None) -> str:
     if meta:
         bits = ", ".join(f"{k}: {v}" for k, v in meta.items())
         out.extend([f"_{bits}_", ""])
+
+    out.extend(_error_warning(agg))
 
     out.extend(["## Overall", ""])
     out.extend(_overall_table(agg))
